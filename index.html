@@ -95,7 +95,7 @@
             <li><strong>특수 태그 표시 (기본 OFF):</strong> 본문 내 숨겨진 조판용 띄어쓰기 및 메타 태그(<code class="bg-cyan-100 text-cyan-800 px-1 rounded">⟦고정폭⟧</code>, <code class="bg-teal-100 text-teal-800 px-1 rounded">⟦표⟧</code>, <code class="bg-indigo-100 text-indigo-800 px-1 rounded">⟦밑줄⟧</code> 등)의 표시 여부를 켜고 끕니다. OFF 상태에서도 검수 엔진은 이 태그들을 투명하게 인식하여 완벽히 동작합니다.</li>
             <li><strong>지우기:</strong> 입력된 원문, 해설문 및 검수 결과 리포트를 모두 초기화합니다.</li>
             <li><strong>검수 실행:</strong> 입력된 텍스트를 분석하여 오류와 조판 규격 위반을 리포트로 생성합니다.</li>
-            <li><strong>표 영역 자동 인식:</strong> <code class="bg-slate-100 px-1 rounded">.hwpx</code> 파일 내의 표는 <code class="bg-teal-100 text-teal-800 px-1 rounded">⟦표⟧ ... ⟦/표⟧</code>로 자동 래핑되며, 표 내부의 선택지 번호 공백 및 문항 번호 순서 검수는 자동 제외됩니다.</li>
+            <li><strong>표 영역 자동 인식:</strong> <code class="bg-slate-100 px-1 rounded">.hwpx</code> 파일 내의 표는 <code class="bg-teal-100 text-teal-800 px-1 rounded">⟦표⟧ ... ⟦/표⟧</code>로 자동 래핑되며, 표 내부의 번호(문항 번호 공백·순서, 선택지 번호 공백) 검수는 자동 제외됩니다.</li>
           </ul>
         </div>
 
@@ -104,7 +104,7 @@
           <p class="mb-2 text-indigo-900 font-medium">※ 아래 규칙은 <span class="underline font-bold">문제지(원문)에만 적용</span>되며, 예외를 고려해 오류가 아닌 '경고'로 처리됩니다.</p>
           <ul class="list-disc list-inside space-y-1 ml-2 text-slate-600">
             <li><strong>밑줄 종결 부호 범위:</strong> 문장 전체에 그은 밑줄은 종결 부호(<code class="bg-slate-100 px-1 rounded">.</code>, <code class="bg-slate-100 px-1 rounded">?</code>, <code class="bg-slate-100 px-1 rounded">!</code>)까지 포함해야 하며, 문장 일부에만 그은 부분 밑줄에는 종결 부호가 제외되어야 합니다.</li>
-            <li><strong>문항 번호:</strong> 번호(예: <code class="bg-slate-100 px-1 rounded">35.</code>) 뒤 고정폭 빈칸 <strong>3개</strong> (소수점 수치는 자동 제외)</li>
+            <li><strong>문항 번호:</strong> 번호(예: <code class="bg-slate-100 px-1 rounded">35.</code>) 뒤 고정폭 빈칸 <strong>3개</strong> (&lt;보기&gt; 등 표 내부 번호 및 소수점 수치는 자동 제외)</li>
             <li><strong>선택지 번호:</strong> 번호(①~⑤) 뒤 <strong>고정폭 빈칸 2개</strong> 또는 번호 앞/뒤 중 하나에 <strong>[탭] 1개</strong> 허용 <br><span class="text-teal-700 ml-5 font-medium">※ 단, 표(<code class="bg-slate-100 px-1 rounded">⟦표⟧</code>~<code class="bg-slate-100 px-1 rounded">⟦/표⟧</code> 또는 <code class="bg-slate-100 px-1 rounded">|</code>) 안에 포함된 선택지 번호는 공백 검수에서 자동 제외됩니다.</span></li>
             <li><strong>쌍점 ( : ):</strong> 기호 앞 고정폭 <strong>1개</strong>, 뒤 고정폭 <strong>2개</strong> (시간, URL 제외)</li>
             <li><strong>원문자 (ⓐ, ㉠ 등):</strong> 뒤에 <strong>밑줄 친 텍스트</strong>가 오면 고정폭 <strong>1개</strong>, 밑줄이 <strong>없는 텍스트</strong>가 오면 일반 띄어쓰기 <strong>1칸</strong> <br><span class="text-indigo-600 ml-5">※ 조사가 붙어 문맥 참조어로 쓰인 경우 및 물결표(<code class="bg-slate-100 px-1 rounded">~</code>), 쌍점(<code class="bg-slate-100 px-1 rounded">:</code>) 결합은 자동 예외 처리됩니다.</span></li>
@@ -507,20 +507,25 @@
         const line = lines[idx];
 
         if (line.includes('⟦표⟧')) inTable = true;
-        const isTableLine = inTable || line.includes('⟦표⟧') || /^\s*\|.*[①②③④⑤]/.test(line);
+        const isTableLine = inTable || line.includes('⟦표⟧') || /^\s*\|/.test(line);
 
-        const isQorC = /^\s*(?:⟦표⟧\s*)?([1-9]\d*\.(?!\d)|[①②③④⑤])/.test(line);
+        // 발문(표 밖의 문항 번호) 또는 선택지 여부 판별 (표 안의 '1.' 개요 번호는 발문으로 취급하지 않음)
+        const isQorC = (!isTableLine && /^\s*[1-9]\d*\.(?!\d)/.test(line)) || /^\s*(?:⟦표⟧\s*)?[①②③④⑤]/.test(line);
 
-        const qm = line.match(/^\s*(?:⟦표⟧\s*)?([1-9]\d*\.)(?!\d)(.*)/);
-        if (qm) {
-          const afterDot = qm[2];
-          const hasThree = afterDot.startsWith('⟦고정폭⟧⟦고정폭⟧⟦고정폭⟧') || afterDot.startsWith('[고정폭][고정폭][고정폭]');
-          const hasFour = afterDot.startsWith('⟦고정폭⟧⟦고정폭⟧⟦고정폭⟧⟦고정폭⟧') || afterDot.startsWith('[고정폭][고정폭][고정폭][고정폭]');
-          if (!hasThree || hasFour) {
-            issues.push({ area, lineNum: idx + 1, type: '문항 번호 공백', desc: '문항 번호 뒤 고정폭 빈칸 3개 필요', line, char: qm[1] });
+        // 1. 문항 번호 뒤 고정폭 3개 점검 (표 내부 번호 및 소수점 배제)
+        if (!isTableLine) {
+          const qm = line.match(/^\s*([1-9]\d*\.)(?!\d)(.*)/);
+          if (qm) {
+            const afterDot = qm[2];
+            const hasThree = afterDot.startsWith('⟦고정폭⟧⟦고정폭⟧⟦고정폭⟧') || afterDot.startsWith('[고정폭][고정폭][고정폭]');
+            const hasFour = afterDot.startsWith('⟦고정폭⟧⟦고정폭⟧⟦고정폭⟧⟦고정폭⟧') || afterDot.startsWith('[고정폭][고정폭][고정폭][고정폭]');
+            if (!hasThree || hasFour) {
+              issues.push({ area, lineNum: idx + 1, type: '문항 번호 공백', desc: '문항 번호 뒤 고정폭 빈칸 3개 필요', line, char: qm[1] });
+            }
           }
         }
 
+        // 2. 선택지 번호 탭 또는 고정폭 빈칸 2회 점검 (표 내부 선택지 제외)
         if (!isTableLine && /[①②③④⑤]/.test(line)) {
           for (let m of line.matchAll(/([①②③④⑤])/g)) {
             const i = m.index;
@@ -547,6 +552,7 @@
           }
         }
 
+        // 3. 쌍점 점검
         if (line.includes(':')) {
           for (let m of line.matchAll(/:/g)) {
             const cIdx = m.index;
@@ -566,6 +572,7 @@
           }
         }
 
+        // 4. 원문자 점검
         if (!isQorC && /[ⓐ-ⓩⒶ-Ⓩ㉠-㉭㉮-㉻]/.test(line)) {
           if (!line.includes('~') && !line.includes('～')) {
             for (let m of line.matchAll(/([ⓐ-ⓩⒶ-Ⓩ㉠-㉭㉮-㉻])/g)) {
@@ -602,6 +609,7 @@
           }
         }
 
+        // 5. 더하기 기호 점검
         if (line.includes('+')) {
           for (let m of line.matchAll(/\+/g)) {
             const pIdx = m.index;
